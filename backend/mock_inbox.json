@@ -1,0 +1,122 @@
+[
+  {
+    "id": 1,
+    "sender": "boss@company.com",
+    "subject": "Urgent: Q4 Report Deadline",
+    "body": "Hi, I need the Q4 financial report on my desk by Friday 5 PM. Please include the marketing spend analysis.",
+    "timestamp": "2025-11-24T09:00:00Z",
+    "read_status": false
+  },
+  {
+    "id": 2,
+    "sender": "newsletter@techweekly.com",
+    "subject": "Top 10 AI Tools of the Week",
+    "body": "Discover the latest in AI productivity. This week we feature new agents that can code for you...",
+    "timestamp": "2025-11-24T09:15:00Z",
+    "read_status": true
+  },
+  {
+    "id": 3,
+    "sender": "alice@partner.com",
+    "subject": "Let's chat",
+    "body": "Hey, are you free sometime this week to catch up? Let me know.",
+    "timestamp": "2025-11-24T10:00:00Z",
+    "read_status": false
+  },
+  {
+    "id": 4,
+    "sender": "spam@offers.com",
+    "subject": "You won a cruise!",
+    "body": "Click here to claim your free Caribbean cruise. Limited time offer!",
+    "timestamp": "2025-11-24T10:30:00Z",
+    "read_status": false
+  },
+  {
+    "id": 5,
+    "sender": "project_lead@company.com",
+    "subject": "Project Alpha Update",
+    "body": "The backend migration is 80% complete. We are on track for the release next Tuesday.",
+    "timestamp": "2025-11-24T11:00:00Z",
+    "read_status": true
+  },
+  {
+    "id": 6,
+    "sender": "client@bigcorp.com",
+    "subject": "Feedback on Design V2",
+    "body": "We reviewed the mockups. Please change the primary color to blue and send the revised version by Wednesday.",
+    "timestamp": "2025-11-24T11:45:00Z",
+    "read_status": false
+  },
+  {
+    "id": 7,
+    "sender": "hr@company.com",
+    "subject": "Open Enrollment",
+    "body": "It's that time of year again! Open enrollment for benefits starts next Monday.",
+    "timestamp": "2025-11-24T12:00:00Z",
+    "read_status": true
+  },
+  {
+    "id": 8,
+    "sender": "bob@colleague.com",
+    "subject": "Coffee?",
+    "body": "Wanna grab a coffee later?",
+    "timestamp": "2025-11-24T13:00:00Z",
+    "read_status": false
+  },
+  {
+    "id": 9,
+    "sender": "alerts@monitoring.com",
+    "subject": "Server High CPU Usage",
+    "body": "Alert: Server US-East-1 is experiencing high CPU load (95%).",
+    "timestamp": "2025-11-24T13:15:00Z",
+    "read_status": false
+  },
+  {
+    "id": 10,
+    "sender": "marketing@company.com",
+    "subject": "New Campaign Launch",
+    "body": "We are launching the 'Summer Sale' campaign tomorrow. All assets are in the shared folder.",
+    "timestamp": "2025-11-24T14:00:00Z",
+    "read_status": true
+  },
+  {
+    "id": 11,
+    "sender": "recruiter@linkedin.com",
+    "subject": "Opportunity at Google",
+    "body": "I came across your profile and thought you'd be a great fit for our new AI team...",
+    "timestamp": "2025-11-24T14:30:00Z",
+    "read_status": false
+  },
+  {
+    "id": 12,
+    "sender": "billing@saas.com",
+    "subject": "Invoice #12345",
+    "body": "Your monthly subscription has been renewed. Amount: $29.99.",
+    "timestamp": "2025-11-24T15:00:00Z",
+    "read_status": true
+  },
+  {
+    "id": 13,
+    "sender": "charlie@vendor.com",
+    "subject": "Meeting request",
+    "body": "Can we schedule a call to discuss the contract renewal? Maybe Thursday?",
+    "timestamp": "2025-11-24T15:30:00Z",
+    "read_status": false
+  },
+  {
+    "id": 14,
+    "sender": "security@company.com",
+    "subject": "Password Expiry Warning",
+    "body": "Your password will expire in 3 days. Please update it soon.",
+    "timestamp": "2025-11-24T16:00:00Z",
+    "read_status": false
+  },
+  {
+    "id": 15,
+    "sender": "aryan@gmail.com",
+    "subject": "urgetn task left!",
+    "body": "get me new project report EOD!",
+    "timestamp": "2025-11-24T16:30:00Z",
+    "read_status": false
+  }
+]

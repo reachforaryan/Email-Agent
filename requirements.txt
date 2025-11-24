@@ -1,0 +1,8 @@
+langchain
+openai
+python-dotenv
+streamlit
+google-generativeai
+fastapi
+uvicorn
+requests

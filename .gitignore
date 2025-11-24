@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual Environment
+.venv/
+venv/
+env/
+
+# Environment Variables
+.env
+
+# Project Data (Mock & Processed)
+backend/processed_emails.json
+# We might want to keep mock_inbox.json in git if it's test data, but usually data is ignored. 
+# User asked to generate it, so maybe keep it? 
+# I'll ignore processed data but keep mock data for now unless specified otherwise.
+# backend/mock_inbox.json 
+
+# IDEs
+.vscode/
+.idea/
+.DS_Store
