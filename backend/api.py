@@ -79,3 +79,14 @@ def chat_agent(request: ChatRequest):
         return {"response": response}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/calendar")
+def get_calendar():
+    """Get the current calendar data"""
+    try:
+        from .tools import _load_calendar
+        calendar_data = _load_calendar()
+        return calendar_data
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+

@@ -1,0 +1,68 @@
+{
+  "2025-11-24": [
+    {
+      "time": "All Day",
+      "event": "9 AM: Team Sync\n2 PM: Client Call",
+      "email_id": null
+    }
+  ],
+  "2024-11-29": [
+    {
+      "time": "3 PM",
+      "event": "Submit the quarterly report",
+      "email_id": 999.0
+    }
+  ],
+  "2024-03-08": [
+    {
+      "time": "5 PM",
+      "event": "Prepare Q4 financial report and include marketing spend analysis",
+      "email_id": 1.0
+    }
+  ],
+  "2025-11-25": [
+    {
+      "time": "All Day",
+      "event": "Release",
+      "email_id": 5.0
+    },
+    {
+      "time": null,
+      "event": "Launch 'Summer Sale' campaign",
+      "email_id": 10.0
+    }
+  ],
+  "2025-11-27": [
+    {
+      "time": "All Day",
+      "event": "Call to discuss the contract renewal",
+      "email_id": 13.0
+    },
+    {
+      "time": "All Day",
+      "event": "Send the revised version",
+      "email_id": 6.0
+    }
+  ],
+  "2025-11-28": [
+    {
+      "time": "5 PM",
+      "event": "Q4 financial report with marketing spend analysis",
+      "email_id": 1.0
+    }
+  ],
+  "2025-12-02": [
+    {
+      "time": "All Day",
+      "event": "Backend migration release",
+      "email_id": 5.0
+    }
+  ],
+  "2025-12-01": [
+    {
+      "time": "All Day",
+      "event": "Review and enroll in benefits",
+      "email_id": 7.0
+    }
+  ]
+}
