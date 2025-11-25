@@ -113,10 +113,140 @@ class EmailAgent:
         
         return "[Error: Max retries exceeded]"
 
+    def process_email_unified(self, email: Dict, retries: int = 3) -> Dict:
+        """
+        Process an email with a SINGLE unified LLM call.
+        Returns all analysis results in one go.
+        """
+        if not hasattr(self, 'model'):
+            return {
+                "category": "[Mock]",
+                "action_items": "{}",
+                "draft_reply": {"subject": "Mock", "body": "Mock reply"},
+                "scheduling_log": ""
+            }
+
+        # Build unified prompt combining all tasks
+        unified_prompt = f"""
+You are an intelligent email processing assistant. Analyze the following email and provide a comprehensive analysis.
+
+TODAY'S DATE: 2025-11-24 (November 24, 2025)
+
+EMAIL:
+From: {email.get('sender', 'Unknown')}
+Subject: {email.get('subject', 'No Subject')}
+Body: {email.get('body', '')}
+
+YOUR TASKS:
+
+1. CATEGORIZATION
+{self.prompts.get('categorization_prompt', 'Categorize this email into: Important, Newsletter, Spam, or To-Do')}
+
+2. ACTION ITEMS
+{self.prompts.get('action_extraction_prompt', 'Extract action items as JSON')}
+
+3. SCHEDULING
+If there are deadlines or time-sensitive events, use the 'add_calendar_event' tool to schedule them.
+IMPORTANT: Pass email_id={email.get('id')} when calling the tool.
+
+Examples of relative dates:
+- "in 3 days" → 2025-11-27
+- "next Friday" → 2025-11-29
+- "by Wednesday" → 2025-11-27
+- "tomorrow" → 2025-11-25
+- "EOD" → 2025-11-24 at 5 PM
+
+4. DRAFT REPLY
+{self.prompts.get('auto_reply_prompt', 'Draft a professional reply')}
+You can use 'check_calendar' or 'search_knowledge_base' tools if needed.
+
+RESPONSE FORMAT (JSON):
+{{
+  "category": "Important|Newsletter|Spam|To-Do",
+  "action_items": {{"tasks": [{{"task": "...", "deadline": "YYYY-MM-DD", "priority": "High|Medium|Low"}}]}},
+  "draft_reply": {{"subject": "Re: ...", "body": "Your drafted reply here"}},
+  "scheduling_notes": "What you scheduled or why you didn't schedule anything"
+}}
+"""
+
+        # Use chat with automatic function calling
+        for attempt in range(retries):
+            try:
+                chat = self.model.start_chat(enable_automatic_function_calling=True)
+                response = chat.send_message(unified_prompt)
+                
+                # Parse the JSON response
+                response_text = response.text.strip()
+                
+                # Try to extract JSON from response
+                if "```json" in response_text:
+                    response_text = response_text.split("```json")[1].split("```")[0].strip()
+                elif "```" in response_text:
+                    response_text = response_text.split("```")[1].split("```")[0].strip()
+                
+                result = json.loads(response_text)
+                
+                return {
+                    "category": result.get("category", "Unknown"),
+                    "action_items": json.dumps(result.get("action_items", {})),
+                    "draft_reply": result.get("draft_reply", {"subject": "", "body": ""}),
+                    "scheduling_log": result.get("scheduling_notes", "")
+                }
+                
+            except json.JSONDecodeError as e:
+                print(f"Warning: Could not parse JSON response. Using text fallback.")
+                return {
+                    "category": "Unknown",
+                    "action_items": "{}",
+                    "draft_reply": {"subject": "Error", "body": response.text if 'response' in locals() else ""},
+                    "scheduling_log": f"JSON parse error: {str(e)}"
+                }
+            except Exception as e:
+                error_str = str(e)
+                
+                # Rate limit handling
+                if "429" in error_str or "quota" in error_str.lower():
+                    retry_delay = self._extract_retry_delay(error_str, attempt)
+                    
+                    if attempt < retries - 1:
+                        print(f"Rate limit hit. Waiting {retry_delay:.1f}s before retry {attempt + 1}/{retries}...")
+                        time.sleep(retry_delay)
+                    else:
+                        print(f"Rate limit exceeded after {retries} attempts. Skipping this email.")
+                        return {
+                            "category": "[Skipped]",
+                            "action_items": "{}",
+                            "draft_reply": {"subject": "Skipped", "body": "Skipped due to rate limit"},
+                            "scheduling_log": f"Rate limit: {error_str[:100]}"
+                        }
+                else:
+                    return {
+                        "category": "[Error]",
+                        "action_items": "{}",
+                        "draft_reply": {"subject": "Error", "body": f"Error: {error_str[:100]}"},
+                        "scheduling_log": ""
+                    }
+        
+        return {
+            "category": "[Failed]",
+            "action_items": "{}",
+            "draft_reply": {"subject": "Failed", "body": "Max retries exceeded"},
+            "scheduling_log": ""
+        }
+
+    def _extract_retry_delay(self, error_str: str, attempt: int) -> float:
+        """Extract retry delay from error message or use exponential backoff."""
+        import re
+        if "retry in" in error_str.lower():
+            match = re.search(r'retry in (\d+(?:\.\d+)?)', error_str.lower())
+            if match:
+                return min(float(match.group(1)), 60)
+        return min((2 ** attempt) * 10, 60)
+
     def ingest_emails(self, inbox_file: str):
         """
-        Processes a list of emails from a JSON file, categorizing them,
-        extracting action items, drafting replies, and saving the results.
+        Processes emails with the OPTIMIZED unified approach.
+        Makes only 1 API call per email instead of 4-6.
         """
         if not os.path.exists(inbox_file):
             print(f"Error: Inbox file not found at {inbox_file}")
@@ -125,54 +255,65 @@ class EmailAgent:
         with open(inbox_file, 'r') as f:
             inbox = json.load(f)
 
-        print(f"Processing {len(inbox)} emails...")
+        # Clear calendar for fresh start with each ingestion
+        from .tools import _save_calendar
+        _save_calendar({})
+        print("🗓️  Calendar cleared for fresh ingestion\n")
 
+        # Create a map of ID -> Processed Item for quick lookup
+        processed_map = {item['original_email']['id']: item for item in self.processed_data}
+        
+        emails_to_process = []
+        
         for email in inbox:
-            email_id = email.get('id')
-            if any(p_email['original_email'].get('id') == email_id for p_email in self.processed_data):
-                print(f"Email {email_id} already processed. Skipping.")
-                continue
+            eid = email['id']
+            if eid not in processed_map:
+                print(f"New email found: {eid}")
+                emails_to_process.append(email)
+            else:
+                existing_email = processed_map[eid]['original_email']
+                if existing_email['body'] != email['body'] or existing_email['subject'] != email['subject']:
+                    print(f"Email {eid} has changed. Re-processing.")
+                    self.processed_data = [item for item in self.processed_data if item['original_email']['id'] != eid]
+                    emails_to_process.append(email)
+        
+        if not emails_to_process:
+            print("No new or changed emails to process.")
+            return
 
-            print(f"Processing email: {email.get('subject', 'No Subject')} (ID: {email_id})")
+        print(f"\n🚀 Processing {len(emails_to_process)} emails with OPTIMIZED pipeline...")
+        print(f"✨ Using 1 API call per email (instead of 4-6)\n")
 
-            # 1. Categorize
-            category = self._call_llm(self.prompts.get("categorization_prompt", ""), email['body'])
+        for i, email in enumerate(emails_to_process):
+            print(f"[{i+1}/{len(emails_to_process)}] Processing: {email.get('subject', 'No Subject')}")
             
-            # 2. Extract Action Items
-            actions = self._call_llm(self.prompts.get("action_extraction_prompt", ""), email['body'])
-            
-            # 2.5 Agentic Scheduling (New)
-            # We ask the agent to check if there are deadlines and schedule them.
-            scheduling_result = self.process_scheduling(email['body'], actions, email_id=email['id'])
-            if scheduling_result:
-                print(f"Scheduling Action: {scheduling_result}")
-
-            # 3. Draft Reply (Safety: Generate only, do not send)
-            draft = self.draft_reply(email['body'])
+            # SINGLE unified call instead of 4-6 separate calls
+            result = self.process_email_unified(email)
 
             processed_email = {
                 "original_email": email,
-                "category": category,
-                "action_items": actions,
-                "draft_reply": draft,
-                "scheduling_log": scheduling_result # Store what the agent did
+                "category": result["category"],
+                "action_items": result["action_items"],
+                "draft_reply": result["draft_reply"],
+                "scheduling_log": result["scheduling_log"]
             }
             self.processed_data.append(processed_email)
             
             # Save incrementally
             self._save_results()
             
-            # Add a delay between emails to avoid rate limits
-            # Each email makes ~3-4 API calls, so we need to pace ourselves
-            if i < len(emails) - 1:  # Don't wait after the last email
-                print(f"⏳ Waiting 3 seconds before next email to respect rate limits...")
-                time.sleep(3)
+            # Shorter delay since we're making fewer calls
+            if i < len(emails_to_process) - 1:
+                print(f"⏳ Waiting 2 seconds before next email...\n")
+                time.sleep(2)
         
-        print("Ingestion complete. Results saved.")
+        print("\n✅ Ingestion complete. Results saved.")
 
+    # Legacy method - kept for backward compatibility but not used in optimized pipeline
     def process_scheduling(self, email_content: str, action_items: str, email_id: int = None) -> str:
         """
-        Uses the agent to decide if an event needs to be added to the calendar.
+        DEPRECATED: This method is kept for backward compatibility.
+        The optimized pipeline uses process_email_unified() instead.
         """
         if not hasattr(self, 'model'):
             return ""

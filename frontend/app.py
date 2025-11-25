@@ -135,7 +135,32 @@ with tab1:
                         st.write(item['action_items']) # Fallback to raw text
                     
                     st.markdown("**Draft Reply:**")
-                    st.text_area("Draft", item['draft_reply'], height=150, key=f"draft_{email['id']}")
+                    # Parse draft reply - it can be a dict object or a string
+                    draft_data = item['draft_reply']
+                    
+                    # Check if it's already a dict object
+                    if isinstance(draft_data, dict):
+                        # Extract subject and body (check both lowercase and capitalized)
+                        subject = draft_data.get('subject') or draft_data.get('Subject', '')
+                        body = draft_data.get('body') or draft_data.get('Body', '')
+                        draft_text = f"Subject: {subject}\n\n{body}"
+                    elif isinstance(draft_data, str):
+                        # Try to parse if it's a JSON string
+                        try:
+                            import ast
+                            parsed = json.loads(draft_data) if draft_data.strip().startswith('{') else ast.literal_eval(draft_data)
+                            if isinstance(parsed, dict):
+                                subject = parsed.get('subject') or parsed.get('Subject', '')
+                                body = parsed.get('body') or parsed.get('Body', '')
+                                draft_text = f"Subject: {subject}\n\n{body}"
+                            else:
+                                draft_text = draft_data
+                        except:
+                            draft_text = draft_data
+                    else:
+                        draft_text = str(draft_data)
+                    
+                    st.text_area("Draft", draft_text, height=150, key=f"draft_{email['id']}")
                     
                     if 'scheduling_log' in item and item['scheduling_log']:
                         st.markdown("**Scheduling Log:**")
