@@ -1,10 +1,12 @@
 import json
 import os
+import threading
 from typing import Dict, Any, List
 
 # Resolve path to calendar.json relative to this file
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CALENDAR_FILE = os.path.join(BASE_DIR, "calendar.json")
+CALENDAR_LOCK = threading.Lock()
 
 def _load_calendar() -> Dict[str, List[Dict]]:
     """Load calendar data. Structure: {date: [{"time": "...", "event": "...", "email_id": ...}]}"""
@@ -58,21 +60,26 @@ def add_calendar_event(event: str, date: str, time: str = "All Day", email_id: i
     Returns:
         Confirmation message.
     """
-    calendar = _load_calendar()
+    print(f"🔧 TOOL CALL: add_calendar_event(event='{event}', date='{date}', email_id={email_id})")
     
-    event_obj = {
-        "time": time,
-        "event": event,
-        "email_id": email_id
-    }
-    
-    # Append to existing events for that date or create new
-    if date in calendar:
-        calendar[date].append(event_obj)
-    else:
-        calendar[date] = [event_obj]
+    with CALENDAR_LOCK:
+        calendar = _load_calendar()
         
-    _save_calendar(calendar)
+        event_obj = {
+            "time": time,
+            "event": event,
+            "email_id": email_id
+        }
+        
+        # Append to existing events for that date or create new
+        if date in calendar:
+            calendar[date].append(event_obj)
+        else:
+            calendar[date] = [event_obj]
+            
+        _save_calendar(calendar)
+        
+    print(f"✅ Calendar updated for {date}")
     return f"Successfully added '{event}' to calendar for {date} at {time}."
 
 def search_knowledge_base(query: str) -> str:

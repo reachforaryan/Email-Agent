@@ -73,7 +73,12 @@ def chat_agent(request: ChatRequest):
         
         # Call LLM
         response = agent._call_llm(
-            "You are an helpful assistant. Answer the question based on the provided email data.",
+            "You are a helpful email assistant. Answer questions based on the provided email data.\n"
+            "formatting_instructions: \n"
+            "- Use Markdown for lists and emphasis (bold/italic).\n"
+            "- When listing emails, include the Sender and Subject.\n"
+            "- For 'urgent' or 'due' items, highlight the deadline.\n"
+            "- If asked to draft a reply, provide the subject and body clearly.",
             f"Data: {context}\n\nQuestion: {request.message}"
         )
         return {"response": response}
@@ -87,6 +92,14 @@ def get_calendar():
         from .tools import _load_calendar
         calendar_data = _load_calendar()
         return calendar_data
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/reset")
+def reset_demo():
+    try:
+        agent.reset_demo()
+        return {"status": "success", "message": "Demo reset successfully"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

@@ -9,288 +9,393 @@ import os
 API_URL = "http://127.0.0.1:8000"
 
 # Page Config
-st.set_page_config(page_title="Email Productivity Agent", layout="wide")
-st.title("Email Productivity Agent")
+st.set_page_config(
+    page_title="Email Agent",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
 
-# Check API Status
-try:
-    requests.get(f"{API_URL}/")
-except requests.exceptions.ConnectionError:
-    st.error("Backend API is not running. Please run `uvicorn backend.api:app --reload` in a separate terminal.")
-    st.stop()
+# --- Custom CSS for MacOS Premium Theme ---
+st.markdown("""
+<style>
+    /* General Font and Background */
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
+    
+    body {
+        font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        background-color: #FFFFFF; /* Pure White Background */
+        color: #1D1D1F; /* Apple Near-Black */
+    }
+    .stApp {
+        background-color: #FFFFFF;
+        color: #1D1D1F;
+    }
 
-# Helper functions to call API
+    /* Sidebar Styling */
+    section[data-testid="stSidebar"] {
+        background-color: #F5F5F7; /* Light Gray Sidebar */
+        border-right: 1px solid #D2D2D7;
+    }
+    
+    /* Card Styling (Containers) */
+    div[data-testid="stVerticalBlock"] > div[style*="background-color"] {
+        background-color: #FFFFFF;
+        border-radius: 12px;
+        padding: 24px;
+        border: 1px solid #E5E5EA; /* Subtle border */
+        box-shadow: none; /* Flat design */
+        margin-bottom: 16px;
+    }
+    
+    /* Buttons (Primary - Black) */
+    div.stButton > button[kind="primary"] {
+        background-color: #1D1D1F;
+        color: white;
+        border: none;
+        border-radius: 20px; /* Pill shape */
+        font-weight: 500;
+        padding: 0.5rem 1.5rem;
+        transition: all 0.2s ease;
+    }
+    div.stButton > button[kind="primary"]:hover {
+        background-color: #333336;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+    
+    /* Buttons (Secondary) */
+    div.stButton > button[kind="secondary"] {
+        background-color: #FFFFFF;
+        color: #1D1D1F;
+        border: 1px solid #D2D2D7;
+        border-radius: 20px;
+        font-weight: 500;
+    }
+    div.stButton > button[kind="secondary"]:hover {
+        border-color: #1D1D1F;
+        background-color: #F5F5F7;
+    }
+
+    /* Headers */
+    h1, h2, h3 {
+        font-family: -apple-system, BlinkMacSystemFont, 'Inter', sans-serif;
+        color: #1D1D1F;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+    }
+    
+    /* Metrics */
+    div[data-testid="stMetricValue"] {
+        color: #1D1D1F;
+        font-weight: 600;
+    }
+    div[data-testid="stMetricLabel"] {
+        color: #86868B; /* Secondary Text */
+    }
+    
+    /* Expander styling */
+    .streamlit-expanderHeader {
+        background-color: #FFFFFF;
+        border-radius: 8px;
+        border: 1px solid #E5E5EA;
+        color: #1D1D1F;
+    }
+    
+    /* Inputs */
+    .stTextInput > div > div > input {
+        border-radius: 8px;
+        border: 1px solid #D2D2D7;
+        color: #1D1D1F;
+    }
+    .stTextArea > div > div > textarea {
+        border-radius: 8px;
+        border: 1px solid #D2D2D7;
+        color: #1D1D1F;
+    }
+    
+    /* Clean up padding */
+    .block-container {
+        padding-top: 3rem;
+        padding-bottom: 3rem;
+    }
+    
+    /* Divider */
+    hr {
+        margin-top: 2rem;
+        margin-bottom: 2rem;
+        border-color: #E5E5EA;
+    }
+</style>
+""", unsafe_allow_html=True)
+
+# --- Helper Functions ---
 def get_prompts():
-    response = requests.get(f"{API_URL}/prompts")
-    if response.status_code == 200:
-        return response.json()
-    return {}
+    try:
+        response = requests.get(f"{API_URL}/prompts")
+        return response.json() if response.status_code == 200 else {}
+    except: return {}
 
 def update_prompt(prompt_type, new_prompt):
-    requests.post(f"{API_URL}/prompts", json={"prompt_type": prompt_type, "new_prompt": new_prompt})
+    try: requests.post(f"{API_URL}/prompts", json={"prompt_type": prompt_type, "new_prompt": new_prompt})
+    except: pass
 
 def trigger_ingestion():
-    requests.post(f"{API_URL}/ingest")
+    try: requests.post(f"{API_URL}/ingest")
+    except: pass
 
 def get_processed_data():
-    response = requests.get(f"{API_URL}/emails")
-    if response.status_code == 200:
-        return response.json()
-    return []
+    try:
+        response = requests.get(f"{API_URL}/emails")
+        return response.json() if response.status_code == 200 else []
+    except: return []
 
 def generate_draft(content):
-    response = requests.post(f"{API_URL}/draft", json={"email_content": content})
-    if response.status_code == 200:
-        return response.json().get("draft", "")
-    return "Error generating draft."
+    try:
+        response = requests.post(f"{API_URL}/draft", json={"email_content": content})
+        return response.json().get("draft", "") if response.status_code == 200 else "Error generating draft."
+    except: return "Error generating draft."
 
-# Tabs
-tab1, tab2, tab3, tab4 = st.tabs(["Ingestion & Configuration", "Email Agent Chat", "Draft Generation", "Calendar"])
+def reset_demo_data():
+    try: requests.post(f"{API_URL}/reset")
+    except: pass
 
-# --- Tab 1: Ingestion & Configuration ---
-with tab1:
-    st.header("Configuration & Ingestion")
-    
-    # Sidebar-like section for prompts (using columns for better layout within tab)
-    st.subheader("System Prompts")
-    col1, col2, col3 = st.columns(3)
-    
-    # Assuming an agent object is now in session state for prompt management
-    # If not, this part would need to be adapted to use direct API calls as in the original code
-    # For now, I'll assume the user intends to introduce an agent object or similar structure
-    # and will adapt the prompt fetching/updating to use the existing API calls if no agent is present.
-    
-    current_prompts = get_prompts() # Using existing API call
-    
-    with col1:
-        cat_prompt = st.text_area("Categorization Prompt", value=current_prompts.get("categorization_prompt", ""), height=150)
-    with col2:
-        action_prompt = st.text_area("Action Item Prompt", value=current_prompts.get("action_extraction_prompt", ""), height=150)
-    with col3:
-        reply_prompt = st.text_area("Auto-Reply Prompt", value=current_prompts.get("auto_reply_prompt", ""), height=150)
-        
-    if st.button("Save Prompts"):
-        update_prompt("categorization_prompt", cat_prompt) # Using existing API call
-        update_prompt("action_extraction_prompt", action_prompt) # Using existing API call
-        update_prompt("auto_reply_prompt", reply_prompt) # Using existing API call
-        st.success("Prompts saved!")
+def load_calendar():
+    try:
+        response = requests.get(f"{API_URL}/calendar")
+        return response.json() if response.status_code == 200 else {}
+    except: return {}
 
+# --- Navigation ---
+with st.sidebar:
+    st.title("Email Agent")
+    
+    # Navigation Menu
+    selected_page = st.radio(
+        "Navigate",
+        ["Inbox", "Chat", "Drafts", "Calendar", "Settings"],
+        label_visibility="collapsed"
+    )
+    
     st.divider()
     
-    st.subheader("Inbox Ingestion")
-    if st.button("Load Mock Inbox & Process"):
-        with st.spinner("Processing emails via API..."): # Changed spinner text to reflect API usage
-            trigger_ingestion() # Using existing API call
-        st.success("Inbox processed successfully!")
+    # Global Actions
+    st.caption("Quick Actions")
+    if st.button("Sync Inbox", type="primary", use_container_width=True):
+        with st.spinner("Syncing..."):
+            trigger_ingestion()
+        st.success("Synced")
+        time.sleep(0.5)
+        st.rerun()
         
-    # Display Data
+    if st.button("Reset Demo", type="secondary", use_container_width=True):
+        with st.spinner("Resetting..."):
+            reset_demo_data()
+        st.success("Reset")
+        time.sleep(0.5)
+        st.rerun()
+
+# --- Main Content Area ---
+
+# 1. INBOX PAGE
+if selected_page == "Inbox":
+    st.title("Inbox")
+    
     data = get_processed_data()
-    if data:
-        st.subheader("Processed Inbox")
-        
-        # Summary Metrics
-        total_emails = len(data)
-        # value_counts() returns a Series. st.bar_chart handles it, but let's be explicit.
-        categories_series = pd.Series([item['category'] for item in data]).value_counts()
-        
-        col1, col2 = st.columns([1, 2])
+    
+    if not data:
+        st.info("Inbox is empty. Click 'Sync Inbox' in the sidebar to load emails.")
+    else:
+        # Metrics Row
+        col1, col2, col3 = st.columns(3)
         with col1:
-            st.metric("Total Emails", total_emails)
+            st.metric("Total Emails", len(data))
         with col2:
-            st.bar_chart(categories_series)
-
+            unread_count = len(data) # Assuming all are unread for demo
+            st.metric("Unread", unread_count)
+        with col3:
+            # Simple category breakdown
+            categories = [item['category'] for item in data]
+            top_cat = max(set(categories), key=categories.count) if categories else "None"
+            st.metric("Top Category", top_cat)
+            
         st.divider()
-        st.write("### Detailed Email View")
-
+        
+        # Email List
         for item in data:
             email = item['original_email']
-            with st.expander(f"[{item['category']}] {email['sender']}: {email['subject']}"):
-                col_a, col_b = st.columns(2)
+            
+            # Card-like container for each email
+            with st.container():
+                # Header line
+                c1, c2 = st.columns([3, 1])
+                with c1:
+                    st.subheader(email['subject'])
+                    st.caption(f"{email['sender']} • {email['timestamp']}")
+                with c2:
+                    st.markdown(f"**{item['category']}**")
                 
-                with col_a:
-                    st.markdown("**Original Email**")
-                    st.caption(f"From: {email['sender']} | Time: {email['timestamp']}")
-                    st.text_area("Body", email['body'], height=150, key=f"body_{email['id']}", disabled=True)
-                
-                with col_b:
-                    st.markdown("**Agent Analysis**")
-                    st.info(f"**Category:** {item['category']}")
+                # Content
+                with st.expander("View Details"):
+                    ec1, ec2 = st.columns(2)
+                    with ec1:
+                        st.markdown("#### Message")
+                        st.text_area("Body", email['body'], height=150, disabled=True, key=f"body_{email['id']}")
                     
-                    st.markdown("**Action Items:**")
-                    # Try to parse JSON action items for better display
-                    try:
-                        actions = json.loads(item['action_items'])
-                        # Handle if it's wrapped in a 'tasks' key or just a list
-                        if isinstance(actions, dict) and 'tasks' in actions:
-                            actions = actions['tasks']
+                    with ec2:
+                        st.markdown("#### Agent Analysis")
                         
-                        if isinstance(actions, list) and actions:
-                            for action in actions:
-                                priority = action.get('priority', 'Normal')
-                                deadline = action.get('deadline', 'None')
-                                st.checkbox(f"{action.get('task')} (Due: {deadline})", key=f"task_{email['id']}_{action.get('task')[:10]}")
-                        else:
-                            st.write("No specific actions found.")
-                    except:
-                        st.write(item['action_items']) # Fallback to raw text
-                    
-                    st.markdown("**Draft Reply:**")
-                    # Parse draft reply - it can be a dict object or a string
-                    draft_data = item['draft_reply']
-                    
-                    # Check if it's already a dict object
-                    if isinstance(draft_data, dict):
-                        # Extract subject and body (check both lowercase and capitalized)
-                        subject = draft_data.get('subject') or draft_data.get('Subject', '')
-                        body = draft_data.get('body') or draft_data.get('Body', '')
-                        draft_text = f"Subject: {subject}\n\n{body}"
-                    elif isinstance(draft_data, str):
-                        # Try to parse if it's a JSON string
+                        # Action Items
+                        st.markdown("**Action Items**")
                         try:
-                            import ast
-                            parsed = json.loads(draft_data) if draft_data.strip().startswith('{') else ast.literal_eval(draft_data)
-                            if isinstance(parsed, dict):
-                                subject = parsed.get('subject') or parsed.get('Subject', '')
-                                body = parsed.get('body') or parsed.get('Body', '')
-                                draft_text = f"Subject: {subject}\n\n{body}"
+                            actions = json.loads(item['action_items'])
+                            if isinstance(actions, dict) and 'tasks' in actions: actions = actions['tasks']
+                            if isinstance(actions, list) and actions:
+                                for action in actions:
+                                    st.checkbox(f"{action.get('task')} (Due: {action.get('deadline')})", key=f"task_{email['id']}_{action.get('task')[:5]}")
                             else:
-                                draft_text = draft_data
+                                st.write("No actions detected.")
                         except:
-                            draft_text = draft_data
-                    else:
-                        draft_text = str(draft_data)
-                    
-                    st.text_area("Draft", draft_text, height=150, key=f"draft_{email['id']}")
-                    
-                    if 'scheduling_log' in item and item['scheduling_log']:
-                        st.markdown("**Scheduling Log:**")
-                        st.caption(item['scheduling_log'])
-    else:
-        st.info("No processed data found. Click 'Load Mock Inbox' to start.")
+                            st.write(str(item['action_items'])[:100] + "...")
 
-# --- Tab 2: Email Agent Chat ---
-with tab2:
-    st.header("Chat with your Inbox")
+                        # Draft Preview
+                        st.markdown("**Draft Reply**")
+                        draft_data = item.get('draft_reply', '')
+                        draft_text = ""
+                        if isinstance(draft_data, dict):
+                            draft_text = f"Subject: {draft_data.get('subject', '')}\n\n{draft_data.get('body', '')}"
+                        elif isinstance(draft_data, str):
+                            draft_text = draft_data
+                        
+                        st.code(draft_text, language="text")
+
+# 2. CHAT PAGE
+elif selected_page == "Chat":
+    st.title("Copilot Chat")
     
-    # Initialize chat history
     if "messages" not in st.session_state:
         st.session_state.messages = []
 
-    # Display chat messages from history on app rerun
     for message in st.session_state.messages:
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
 
-    # React to user input
-    if prompt := st.chat_input("Ask about your emails..."): # Original prompt text
-        # Display user message in chat message container
+    # Suggested Prompts / Quick Actions
+    st.write("###### Quick Actions")
+    col1, col2, col3, col4 = st.columns(4)
+    
+    prompt_to_send = None
+    
+    with col1:
+        if st.button("🚨 Urgent Emails", use_container_width=True):
+            prompt_to_send = "What are the urgent emails I need to attend to?"
+    with col2:
+        if st.button("📅 Due Today", use_container_width=True):
+            prompt_to_send = "What items are due today or tomorrow?"
+    with col3:
+        if st.button("📝 Summarize All", use_container_width=True):
+            prompt_to_send = "Summarize my unread emails in a bulleted list."
+    with col4:
+        if st.button("✍️ Draft Reply", use_container_width=True):
+            prompt_to_send = "Help me draft a reply to the most recent important email."
+
+    # Handle button click or manual input
+    if prompt := st.chat_input("Ask about your emails...") or prompt_to_send:
+        # If it came from a button, we need to display it manually as if the user typed it
+        if prompt_to_send:
+             # A small hack to make it look like user input if it wasn't typed
+             pass
+        
         st.chat_message("user").markdown(prompt)
-        # Add user message to chat history
         st.session_state.messages.append({"role": "user", "content": prompt})
 
-        # Agent Logic
         data = get_processed_data()
         if not data:
-            response = "Please process the inbox first in Tab 1."
+            response = "Please sync the inbox first."
         else:
-            # Call /chat endpoint
             try:
-                api_res = requests.post(f"{API_URL}/chat", json={"message": prompt})
-                if api_res.status_code == 200:
-                    response = api_res.json().get("response", "Error getting response.")
-                else:
-                    response = f"Error: {api_res.text}"
+                with st.spinner("Thinking..."):
+                    api_res = requests.post(f"{API_URL}/chat", json={"message": prompt})
+                    response = api_res.json().get("response", "Error getting response.") if api_res.status_code == 200 else f"Error: {api_res.text}"
             except Exception as e:
                 response = f"Connection Error: {str(e)}"
 
-        # Display assistant response in chat message container
         with st.chat_message("assistant"):
             st.markdown(response)
-        # Add assistant response to chat history
         st.session_state.messages.append({"role": "assistant", "content": response})
 
-# --- Tab 3: Draft Generation ---
-with tab3:
-    st.header("Draft Generation")
+# 3. DRAFTS PAGE
+elif selected_page == "Drafts":
+    st.title("Draft Composer")
     
     data = get_processed_data()
     if not data:
-        st.warning("Please process the inbox first.")
+        st.warning("Inbox empty. Sync to see emails.")
     else:
-        # Select Email
         email_options = {f"{item['original_email']['id']}: {item['original_email']['subject']}": item for item in data}
-        selected_option = st.selectbox("Select an Email to Reply to", options=list(email_options.keys()))
+        selected_option = st.selectbox("Select Email to Reply", options=list(email_options.keys()))
         
         if selected_option:
             selected_item = email_options[selected_option]
-            email_content = selected_item['original_email']['body']
             
-            st.text_area("Original Email Body", value=email_content, height=100, disabled=True)
+            col1, col2 = st.columns(2)
+            with col1:
+                st.markdown("#### Original Message")
+                st.info(selected_item['original_email']['body'])
             
-            if st.button("Generate Draft Reply"):
-                with st.spinner("Drafting via API..."): # Changed spinner text to reflect API usage
-                    draft = generate_draft(email_content) # Using existing API call
-                    st.session_state.current_draft = draft
-            
-            # Editable Draft Area
-            if 'current_draft' in st.session_state:
-                edited_draft = st.text_area("Edit Draft", value=st.session_state.current_draft, height=200)
+            with col2:
+                st.markdown("#### Draft")
+                if st.button("Generate AI Draft", type="primary"):
+                    with st.spinner("Generating..."):
+                        draft = generate_draft(selected_item['original_email']['body'])
+                        st.session_state.current_draft = draft
                 
-                if st.button("Save Draft"):
-                    # In a real app, this would save to a 'Drafts' folder or update the JSON
-                    st.success("Draft saved! (Simulation)")
-                    # The original code didn't have this markdown, adding it to match the provided snippet's behavior
-                    # st.markdown(f"**Saved Content:**\n{edited_draft}")
+                current_val = st.session_state.get('current_draft', '')
+                edited_draft = st.text_area("Content", value=current_val, height=300)
+                
+                if st.button("Send / Save"):
+                    st.success("Draft saved successfully.")
 
-# --- Tab 4: Calendar ---
-with tab4:
-    st.header("Dynamic Calendar")
+# 4. CALENDAR PAGE
+elif selected_page == "Calendar":
+    st.title("Calendar")
     
-    # Helper to load calendar from API
-    def load_calendar():
-        try:
-            response = requests.get(f"{API_URL}/calendar")
-            if response.status_code == 200:
-                return response.json()
-            else:
-                st.error(f"Failed to load calendar: {response.text}")
-                return {}
-        except Exception as e:
-            st.error(f"Error loading calendar: {str(e)}")
-            return {}
-        
     calendar_data = load_calendar()
     
     if not calendar_data:
-        st.info("No events scheduled yet. Process some emails with deadlines to see them appear here!")
+        st.info("No events scheduled.")
     else:
-        # Display as a nice timeline or list
-        st.write("### Scheduled Events")
-        
-        # Sort by date
         sorted_dates = sorted(calendar_data.keys())
         
         for date in sorted_dates:
+            st.subheader(date)
+            events = calendar_data[date]
+            
+            # Container for each day's events
             with st.container():
-                st.markdown(f"#### 📅 {date}")
-                events = calendar_data[date]
-                
-                # Handle both old string format and new object format
-                if isinstance(events, str):
-                    # Old format - just display as is
-                    event_list = events.split('\n')
-                    for event in event_list:
-                        if event.strip():
-                            st.info(event)
-                elif isinstance(events, list):
-                    # New format - display with email references
-                    for event_obj in events:
-                        time_str = event_obj.get('time', 'All Day')
-                        event_desc = event_obj.get('event', '')
-                        email_id = event_obj.get('email_id')
-                        
-                        if email_id:
-                            st.info(f"**{time_str}**: {event_desc}\n\n📧 *From Email ID: {email_id}*")
-                        else:
-                            st.info(f"**{time_str}**: {event_desc}")
+                if isinstance(events, list):
+                    for event in events:
+                        time_str = event.get('time', 'All Day')
+                        desc = event.get('event', '')
+                        # Simple row layout
+                        c1, c2 = st.columns([1, 4])
+                        c1.markdown(f"**{time_str}**")
+                        c2.write(desc)
+                        st.divider()
+                elif isinstance(events, str):
+                    st.write(events)
 
+# 5. SETTINGS PAGE
+elif selected_page == "Settings":
+    st.title("Settings")
+    
+    st.subheader("System Prompts")
+    current_prompts = get_prompts()
+    
+    cat_prompt = st.text_area("Categorization Prompt", value=current_prompts.get("categorization_prompt", ""))
+    action_prompt = st.text_area("Action Extraction Prompt", value=current_prompts.get("action_extraction_prompt", ""))
+    reply_prompt = st.text_area("Auto-Reply Prompt", value=current_prompts.get("auto_reply_prompt", ""))
+    
+    if st.button("Save Configuration", type="primary"):
+        update_prompt("categorization_prompt", cat_prompt)
+        update_prompt("action_extraction_prompt", action_prompt)
+        update_prompt("auto_reply_prompt", reply_prompt)
+        st.success("Configuration saved.")

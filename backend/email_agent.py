@@ -75,10 +75,10 @@ class EmailAgent:
         
         for attempt in range(retries):
             try:
-                # For simple calls (categorization/extraction), we might not need tools, 
-                # but it's fine to leave them enabled or disable them for speed if needed.
-                # Here we just use the standard generate_content.
-                response = self.model.generate_content(full_prompt)
+                # Use start_chat with automatic function calling to handle potential tool use
+                # This prevents "Could not convert part.function_call to text" errors
+                chat = self.model.start_chat(enable_automatic_function_calling=True)
+                response = chat.send_message(full_prompt)
                 return response.text.strip()
             except Exception as e:
                 error_str = str(e)
@@ -146,7 +146,9 @@ YOUR TASKS:
 {self.prompts.get('action_extraction_prompt', 'Extract action items as JSON')}
 
 3. SCHEDULING
-If there are deadlines or time-sensitive events, use the 'add_calendar_event' tool to schedule them.
+Check for deadlines, meetings, or time-sensitive events.
+If found, you MUST use the 'add_calendar_event' tool to schedule them immediately.
+DO NOT just mention it in the JSON without calling the tool.
 IMPORTANT: Pass email_id={email.get('id')} when calling the tool.
 
 Examples of relative dates:
@@ -159,6 +161,10 @@ Examples of relative dates:
 4. DRAFT REPLY
 {self.prompts.get('auto_reply_prompt', 'Draft a professional reply')}
 You can use 'check_calendar' or 'search_knowledge_base' tools if needed.
+
+INSTRUCTIONS:
+1. Call any necessary tools (add_calendar_event, etc.) FIRST.
+2. Then generate the final JSON response.
 
 RESPONSE FORMAT (JSON):
 {{
@@ -255,10 +261,8 @@ RESPONSE FORMAT (JSON):
         with open(inbox_file, 'r') as f:
             inbox = json.load(f)
 
-        # Clear calendar for fresh start with each ingestion
-        from .tools import _save_calendar
-        _save_calendar({})
-        print("🗓️  Calendar cleared for fresh ingestion\n")
+        # Calendar is NOT cleared here to prevent losing events when skipping processed emails.
+        # Use reset_demo() if you want a fresh start.
 
         # Create a map of ID -> Processed Item for quick lookup
         processed_map = {item['original_email']['id']: item for item in self.processed_data}
@@ -282,31 +286,42 @@ RESPONSE FORMAT (JSON):
             return
 
         print(f"\n🚀 Processing {len(emails_to_process)} emails with OPTIMIZED pipeline...")
-        print(f"✨ Using 1 API call per email (instead of 4-6)\n")
+        print(f"✨ Using parallel processing (max 3 threads) to speed up ingestion while respecting rate limits.\n")
 
-        for i, email in enumerate(emails_to_process):
-            print(f"[{i+1}/{len(emails_to_process)}] Processing: {email.get('subject', 'No Subject')}")
-            
-            # SINGLE unified call instead of 4-6 separate calls
+        from concurrent.futures import ThreadPoolExecutor, as_completed
+
+        # Helper to process a single email and return the result
+        def process_single_email(email):
             result = self.process_email_unified(email)
-
-            processed_email = {
+            return {
                 "original_email": email,
                 "category": result["category"],
                 "action_items": result["action_items"],
                 "draft_reply": result["draft_reply"],
                 "scheduling_log": result["scheduling_log"]
             }
-            self.processed_data.append(processed_email)
+
+        # Use ThreadPoolExecutor for parallelism
+        # Limited to 3 workers to avoid aggressive rate limiting
+        with ThreadPoolExecutor(max_workers=3) as executor:
+            future_to_email = {executor.submit(process_single_email, email): email for email in emails_to_process}
             
-            # Save incrementally
-            self._save_results()
-            
-            # Shorter delay since we're making fewer calls
-            if i < len(emails_to_process) - 1:
-                print(f"⏳ Waiting 2 seconds before next email...\n")
-                time.sleep(2)
-        
+            completed_count = 0
+            for future in as_completed(future_to_email):
+                email = future_to_email[future]
+                try:
+                    processed_email = future.result()
+                    
+                    # Update state safely (main thread)
+                    self.processed_data.append(processed_email)
+                    self._save_results()
+                    
+                    completed_count += 1
+                    print(f"[{completed_count}/{len(emails_to_process)}] Completed: {email.get('subject', 'No Subject')}")
+                    
+                except Exception as e:
+                    print(f"Error processing email {email.get('id')}: {e}")
+
         print("\n✅ Ingestion complete. Results saved.")
 
     # Legacy method - kept for backward compatibility but not used in optimized pipeline
@@ -408,6 +423,20 @@ RESPONSE FORMAT (JSON):
         self.prompts[prompt_type] = new_prompt
         with open(self.prompts_file, 'w') as f:
             json.dump(self.prompts, f, indent=2)
+
+    def reset_demo(self):
+        """
+        Resets the demo by clearing processed emails and calendar data.
+        """
+        # Clear processed emails
+        self.processed_data = []
+        self._save_results()
+        
+        # Clear calendar
+        from .tools import _save_calendar
+        _save_calendar({})
+        
+        print("🧹 Demo reset: Processed emails and calendar cleared.")
 
 # Example usage:
 if __name__ == "__main__":

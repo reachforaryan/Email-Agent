@@ -1,54 +1,67 @@
 {
-  "2024-03-08": [
+  "2025-11-28": [
     {
       "time": "5 PM",
-      "event": "Prepare Q4 financial report and include marketing spend analysis",
+      "event": "Q4 Financial Report due",
       "email_id": 1.0
     }
   ],
   "2025-11-25": [
     {
-      "time": "All Day",
-      "event": "Release",
+      "time": null,
+      "event": "Project Alpha Release",
       "email_id": 5.0
     },
     {
-      "time": null,
-      "event": "Launch 'Summer Sale' campaign",
+      "time": "All Day",
+      "event": "Summer Sale campaign launch",
       "email_id": 10.0
     }
   ],
   "2025-11-27": [
     {
       "time": "All Day",
-      "event": "Call to discuss the contract renewal",
+      "event": "Revise design to blue",
+      "email_id": 6.0
+    },
+    {
+      "time": null,
+      "event": "Meeting to discuss contract renewal",
       "email_id": 13.0
     },
     {
       "time": "All Day",
-      "event": "Send the revised version",
-      "email_id": 6.0
-    }
-  ],
-  "2025-11-28": [
-    {
-      "time": "5 PM",
-      "event": "Q4 financial report with marketing spend analysis",
-      "email_id": 1.0
-    }
-  ],
-  "2025-12-02": [
-    {
-      "time": "All Day",
-      "event": "Backend migration release",
-      "email_id": 5.0
+      "event": "Update password",
+      "email_id": 14.0
     }
   ],
   "2025-12-01": [
     {
       "time": "All Day",
-      "event": "Review and enroll in benefits",
+      "event": "Open enrollment for benefits",
       "email_id": 7.0
+    }
+  ],
+  "2025-11-24": [
+    {
+      "time": "Any time",
+      "event": "Coffee with Bob",
+      "email_id": 8.0
+    },
+    {
+      "time": "EOD",
+      "event": "Investigate High CPU Usage on Server US-East-1",
+      "email_id": 9.0
+    },
+    {
+      "time": "2 PM",
+      "event": "Interview with Google",
+      "email_id": 11.0
+    },
+    {
+      "time": "5 PM",
+      "event": "New project report",
+      "email_id": 15.0
     }
   ]
 }
